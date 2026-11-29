@@ -1,0 +1,11 @@
+{
+  "mods": [
+    {
+      "id": "example-hook",
+      "name": "Mi hook de ejemplo",
+      "category": "Sistema",
+      "check": "test -x ~/.config/omarchy/hooks/post-update.d/mi.hook || { echo 'Falta el hook'; exit 1; }",
+      "repair": "install -m 755 ~/mis-mods/mi.hook ~/.config/omarchy/hooks/post-update.d/mi.hook"
+    }
+  ]
+}

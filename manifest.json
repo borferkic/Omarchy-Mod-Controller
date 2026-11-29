@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "omc.mod-controller",
+  "name": "Omarchy Mod Controller",
+  "version": "0.1.0",
+  "author": "borferkic",
+  "description": "Tracks your local mods and tells you which ones an update broke.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Mod Controller", "description": "Local mods status", "category": "System", "allowMultiple": false, "defaultSection": "right" }
+}

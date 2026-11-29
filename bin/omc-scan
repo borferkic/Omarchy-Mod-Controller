@@ -1,0 +1,12 @@
+#!/bin/bash
+# Read-only list of places where local mods usually live. Candidates, not verdicts.
+section() { printf '\n## %s\n' "$1"; }
+section "Plugins propios o clonados"; ls -1 ~/.config/omarchy/plugins 2>/dev/null
+section "Hooks"; find ~/.config/omarchy/hooks -type f ! -name '*.sample' 2>/dev/null
+section "Cambios sobre archivos de Omarchy"; git -C "${OMARCHY_PATH:-$HOME/omarchy}" status --short 2>/dev/null
+section "Programas propios en ~/.local/bin"; find ~/.local/bin -maxdepth 1 -type f -executable 2>/dev/null
+section "Lanzadores propios"; ls -1 ~/.local/share/applications/*.desktop 2>/dev/null
+section "Paquetes bloqueados"; grep -E '^(IgnorePkg|IgnoreGroup)' /etc/pacman.conf
+section "Drivers DKMS"; command -v dkms >/dev/null && dkms status
+section "Configuración de Hyprland"; ls -1 ~/.config/hypr 2>/dev/null
+true

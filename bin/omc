@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Check and repair the local mods listed in mods.json."""
+import json, os, subprocess, sys, time
+
+HOME = os.path.expanduser("~")
+CONFIG = os.environ.get("OMC_CONFIG", f"{HOME}/.config/omarchy-mod-controller/mods.json")
+CACHE = os.environ.get("OMC_CACHE", f"{HOME}/.cache/omarchy-mod-controller/status.json")
+
+
+def load():
+    try:
+        with open(CONFIG) as f:
+            mods = json.load(f)["mods"]
+    except FileNotFoundError:
+        return []
+    ids = [m["id"] for m in mods]
+    if len(ids) != len(set(ids)):
+        sys.exit(f"{CONFIG}: hay ids repetidos")
+    return mods
+
+
+def check(mod):
+    """Exit 0 = ok, 2 = needs attention, anything else = broken. First output line = detail."""
+    try:
+        p = subprocess.run(["bash", "-c", mod["check"]], capture_output=True, text=True, timeout=30)
+        code, lines = p.returncode, p.stdout.strip().splitlines()
+    except subprocess.TimeoutExpired:
+        code, lines = 1, ["La comprobación tardó demasiado"]
+    state = {0: "ok", 2: "attention"}.get(code, "broken")
+    detail = lines[0] if lines else ("" if state == "ok" else "No pasa la comprobación")
+    return {"id": mod["id"], "name": mod["name"], "category": mod.get("category", "Mods"),
+            "state": state, "detail": detail,
+            "actions": ["restore"] if state == "broken" and mod.get("repair") else []}
+
+
+def status():
+    result = {"checked": time.strftime("%d/%m %H:%M"), "mods": [check(m) for m in load()]}
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    with open(CACHE + ".tmp", "w") as f:
+        json.dump(result, f, ensure_ascii=False)
+    os.replace(CACHE + ".tmp", CACHE)
+    return result
+
+
+def restore(only=None):
+    """Run the repair command of broken mods, in this terminal so sudo can ask."""
+    broken = {m["id"] for m in status()["mods"] if m["state"] == "broken" and only in (None, m["id"])}
+    for mod in load():
+        if mod["id"] in broken and mod.get("repair"):
+            print(f"Reparando {mod['name']}...", flush=True)
+            subprocess.run(["bash", "-c", mod["repair"]])
+    for m in status()["mods"]:
+        if m["state"] == "broken" and only in (None, m["id"]):
+            print(f"Sigue pendiente: {m['name']} - {m['detail']}")
+
+
+def main():
+    cmd, args = (sys.argv[1] if len(sys.argv) > 1 else "status"), sys.argv[2:]
+    if cmd == "status":
+        print(json.dumps(status(), ensure_ascii=False, indent=2))
+    elif cmd == "restore":
+        restore(args[0] if args else None)
+    elif cmd == "notify":
+        pending = [m["name"] for m in status()["mods"] if m["state"] != "ok"]
+        if pending:
+            subprocess.run(["omarchy-notification-send", "Mod Controller", "Pendiente: " + ", ".join(pending)])
+    else:
+        sys.exit("uso: omc [status|restore [id]|notify]")
+
+
+main()
